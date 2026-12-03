@@ -315,7 +315,7 @@ async function preview() {
         outCtx.restore();
     }
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.90);
+    const dataUrl = canvas.toDataURL('image/png', 0.90);
     photoPreviewImg.src = dataUrl;
     if (typeof uploadStatus !== 'undefined' && uploadStatus) {
         uploadStatus.textContent = '';
@@ -328,34 +328,55 @@ async function preview() {
 }
 
 
-function downloadCapturedPhoto(canvasOrBlob) {
+async function downloadCapturedPhoto(canvasOrBlob) {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const filename = `photobooth-${timestamp}.jpg`;
+    const filename = `photobooth-${timestamp}.png`;
 
-    const triggerDownload = (blob) => {
-        if (!blob) return;
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const toPngBlob = async (source) => {
+        if (source instanceof HTMLCanvasElement && source.width && source.height) {
+            return new Promise((resolve) => source.toBlob(resolve, 'image/png', 0.9));
+        }
+        if (source instanceof Blob && source.type === 'image/png') {
+            return source;
+        }
+        if (canvas && canvas.width && canvas.height) {
+            return new Promise((resolve) => canvas.toBlob(resolve, 'image/png', 0.9));
+        }
+        return source instanceof Blob ? source : null;
     };
 
-    if (canvasOrBlob instanceof Blob) {
-        triggerDownload(canvasOrBlob);
-    } else if (canvasOrBlob instanceof HTMLCanvasElement && canvasOrBlob.width && canvasOrBlob.height) {
-        canvasOrBlob.toBlob(triggerDownload, 'image/jpeg', 0.9);
-    }
-}
+    const blob = await toPngBlob(canvasOrBlob);
+    if (!blob) return;
 
-timerBtn.addEventListener('click', () => runTimerSequence(5));
-flipBtn.addEventListener('click', () => {
-    currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
-    startCamera(currentFacingMode);
-});
+    const file = new File([blob], filename, { type: 'image/png' });
+
+    // On iOS/mobile browsers that support file sharing, open the native share sheet
+    const isTouchDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    if (isTouchDevice && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({
+                files: [file],
+                title: 'USACE Photo Booth'
+            });
+            return;
+        } catch (err) {
+            // if user dismissed share sheet, don't force a files download
+            if (err && err.name === 'AbortError') return;
+        }
+    }
+
+    // desktop/non-file-share fallback
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 snapBtn.addEventListener('click', () => preview());
 retakeBtn.addEventListener('click', () => {
