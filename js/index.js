@@ -417,7 +417,7 @@ async function handlePhotoSubmit() {
         console.error('Photo upload failed:', error);
         const detail = error?.message || error?.error_description || 'Network request failed.';
         if (uploadStatus) {
-            uploadStatus.textContent = `Upload failed. ${detail}`;
+            uploadStatus.textContent = `Upload failed. ${detail}. If issue persists, please email your image to usacetulsa@army.mil`;
         }
         submitPhotoBtn.disabled = false;
         submitPhotoBtn.textContent = 'Try again';
