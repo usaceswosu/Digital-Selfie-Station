@@ -464,6 +464,17 @@ frameChoiceBtns.forEach(btn => {
     });
 });
 
+if (timerBtn) {
+    timerBtn.addEventListener('click', () => runTimerSequence(5));
+}
+
+if (flipBtn) {
+    flipBtn.addEventListener('click', () => {
+        currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
+        startCamera(currentFacingMode);
+    });
+}
+
 closeOverlayModal.addEventListener('click', () => {
     overlayModal.style.display = 'none';
 });
