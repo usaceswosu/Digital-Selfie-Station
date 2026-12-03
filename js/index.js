@@ -378,6 +378,55 @@ async function downloadCapturedPhoto(canvasOrBlob) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+async function handlePhotoSubmit() {
+    if (isUploading || uploadedSelfiePath) return;
+
+    const consented = Boolean(window.consentGranted);
+    const photoSource = capturedBlob || canvas;
+
+    if (!consented) {
+        downloadCapturedPhoto(photoSource);
+        if (uploadStatus) {
+            uploadStatus.textContent = 'You chose to keep your photo private. No photo was uploaded.';
+        }
+        return;
+    }
+
+    isUploading = true;
+    submitPhotoBtn.disabled = true;
+    if (retakeBtn) retakeBtn.disabled = true;
+    submitPhotoBtn.textContent = 'Uploading…';
+    if (uploadStatus) {
+        uploadStatus.textContent = 'Uploading your photo…';
+    }
+
+    try {
+        if (typeof window.uploadSelfieToSupabase !== 'function') {
+            throw new Error('window.uploadSelfieToSupabase is not a function');
+        }
+        uploadedSelfiePath = await window.uploadSelfieToSupabase({
+            canvas,
+            consentGranted: consented
+        });
+        if (uploadStatus) {
+            uploadStatus.textContent = 'Your photo was uploaded successfully.';
+        }
+        submitPhotoBtn.textContent = 'Uploaded';
+        downloadCapturedPhoto(photoSource);
+    } catch (error) {
+        console.error('Photo upload failed:', error);
+        const detail = error?.message || error?.error_description || 'Network request failed.';
+        if (uploadStatus) {
+            uploadStatus.textContent = `Upload failed. ${detail}`;
+        }
+        submitPhotoBtn.disabled = false;
+        submitPhotoBtn.textContent = 'Try again';
+    } finally {
+        isUploading = false;
+        if (retakeBtn) retakeBtn.disabled = false;
+    }
+}
+
 snapBtn.addEventListener('click', () => preview());
 retakeBtn.addEventListener('click', () => {
     photoReviewModal.style.display = 'none';
@@ -394,51 +443,7 @@ retakeBtn.addEventListener('click', () => {
 });
 
 if (submitPhotoBtn) {
-    submitPhotoBtn.addEventListener('click', async () => {
-        if (isUploading || uploadedSelfiePath) return;
-
-        const consented = Boolean(window.consentGranted);
-        downloadCapturedPhoto(capturedBlob || canvas);
-
-        if (!consented) {
-            if (uploadStatus) {
-                uploadStatus.textContent = 'You chose to keep your photo private. No photo was uploaded.';
-            }
-            return;
-        }
-
-        isUploading = true;
-        submitPhotoBtn.disabled = true;
-        if (retakeBtn) retakeBtn.disabled = true;
-        submitPhotoBtn.textContent = 'Uploading…';
-        if (uploadStatus) {
-            uploadStatus.textContent = 'Uploading your photo…';
-        }
-
-        try {
-            if (typeof window.uploadSelfieToSupabase !== 'function') {
-                throw new Error('window.uploadSelfieToSupabase is not a function');
-            }
-            uploadedSelfiePath = await window.uploadSelfieToSupabase({
-                canvas,
-                consentGranted: consented
-            });
-            if (uploadStatus) {
-                uploadStatus.textContent = 'Your photo was uploaded successfully.';
-            }
-            submitPhotoBtn.textContent = 'Uploaded';
-        } catch (error) {
-            console.error('Photo upload failed:', error);
-            if (uploadStatus) {
-                uploadStatus.textContent = `Upload failed. ${error.message || 'Please try again.'}`;
-            }
-            submitPhotoBtn.disabled = false;
-            submitPhotoBtn.textContent = 'Try again';
-        } finally {
-            isUploading = false;
-            if (retakeBtn) retakeBtn.disabled = false;
-        }
-    });
+    submitPhotoBtn.addEventListener('click', handlePhotoSubmit);
 }
 
 frameChoiceBtns.forEach(btn => {
