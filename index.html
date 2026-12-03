@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Photo Booth</title>
     <link rel="stylesheet" href="css/styles.css">
-    <link rel="stylesheet" href="css/popstyle.css">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="js/supabase-upload.js" defer></script>
     <script src="js/index.js" defer></script>
@@ -16,15 +15,16 @@
     <main class="page" id="consentScreen">
         <p class="eyebrow">DIGITAL SELFIE</p>
         <h1>Photo consent</h1>
-        <p>Choose whether to share your photo before opening the camera.</p>
+        <p id="consentPrompt">Choose whether to share your photo before opening the camera.</p>
         <button class="primary-button" id="openConsent" type="button">Choose photo consent</button>
         <p class="status" id="status" role="status" aria-live="polite"></p>
     </main>
 
-    <dialog id="consentDialog" aria-labelledby="dialogTitle" aria-describedby="dialogDescription">
+    <dialog id="consentDialog" aria-labelledby="dialogTitle" aria-describedby="consentPrompt">
         <form method="dialog" class="dialog-card">
             <p class="eyebrow">ONE QUICK QUESTION</p>
             <h2 id="dialogTitle">May USACE use this photo for marketing purposes?</h2>
+            <div class="actions">
                 <button class="primary-button" id="yesButton" value="yes">Yes, you may use it</button>
                 <button class="secondary-button" id="noButton" value="no">No, please don’t</button>
             </div>
@@ -33,55 +33,54 @@
     </dialog>
 
     <!-- Overlay popup -->
-    <div id="overlayModal" class="review-overlay" style="display: flex; align-items: center; justify-content: center; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 1000;">
-        <div class="review-card" style="background: #1e1e1e; padding: 24px; border-radius: 12px; width: 90%; max-width: 450px; text-align: center; color: white;">
+    <div id="overlayModal" class="review-overlay" style="display: none;">
+        <div class="review-card">
             <h3>Choose Your Park Frame</h3>
-            <p style="color: #aaa; font-size: 0.9rem; margin-bottom: 16px;">Select a location frame for your photo session.</p>
-            
-            <!-- Frame Grid / List Container -->
-            <div style="display: flex; flex-direction: column; gap: 10px; max-height: 50vh; overflow-y: auto; margin-bottom: 20px; padding-right: 4px;">
-                <div class="frame-choice selected" data-overlay="none" style="display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 8px; background: #2a2a2a; border: 2px solid transparent; cursor: pointer; text-align: left;">
-                    <div style="width: 60px; height: 34px; background: #111; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; color: #888;">Clean</div>
-                    <span style="font-weight: 500;">None (Clean Photo)</span>
+            <p class="fine-print">Select a location frame for your photo session.</p>
+
+            <div class="frame-list-container">
+                <div class="frame-choice selected" data-overlay="none">
+                    <span>Clean</span>
+                    <span>None (Clean Photo)</span>
                 </div>
-                
+
                 <div class="frame-choice" data-overlay="assets/frame1.png">
                     <img src="assets/frame1.png" alt="Canton Lake">
-                    <span style="font-weight: 500;"></span>
+                    <span></span>
                 </div>
 
                 <div class="frame-choice" data-overlay="assets/frame2.png">
                     <img src="assets/frame2.png" alt="Fort Supply Lake">
-                    <span style="font-weight: 500;"></span>
+                    <span></span>
                 </div>
 
                 <div class="frame-choice" data-overlay="assets/frame3.png">
                     <img src="assets/frame3.png" alt="Keystone Lake">
-                    <span style="font-weight: 500;"></span>
+                    <span></span>
                 </div>
 
                 <div class="frame-choice" data-overlay="assets/frame4.png">
                     <img src="assets/frame4.png" alt="RFH Visitor Center">
-                    <span style="font-weight: 500;"></span>
+                    <span></span>
                 </div>
 
                 <div class="frame-choice" data-overlay="assets/frame5.png">
                     <img src="assets/frame5.png" alt="Mount Corpsmore">
-                    <span style="font-weight: 500;"></span>
+                    <span></span>
                 </div>
             </div>
 
-            <button id="closeOverlayModal" class="btn-primary" style="width: 100%; padding: 12px; border-radius: 8px; background: #22c55e; color: white; border: none; font-weight: bold; cursor: pointer;">Confirm Selection</button>
+            <button id="closeOverlayModal" class="btn-primary" type="button">Confirm Selection</button>
         </div>
     </div>
 
     <!-- Camera -->
     <div class="viewfinder" id="cameraBooth" style="display: none;">
         <div id="boothStage" class="booth-stage">
-            <div id="videoWindow" style="position: absolute; inset: 0; overflow: hidden; z-index: 1;">
+            <div id="videoWindow">
                 <video id="webcam" autoplay playsinline muted></video>
             </div>
-            <img id="liveOverlayPreview" alt="" style="display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; z-index: 10;">
+            <img id="liveOverlayPreview" alt="" style="display: none;">
         </div>
 
         <div id="countdown" class="countdown-display"></div>
@@ -98,20 +97,22 @@
                 <p id="uploadStatus" role="status" aria-live="polite"></p>
             </div>
         </div>
+
         <button id="rotateBtn" class="btn-icon" title="Rotate Frame" type="button" aria-label="Rotate Frame">
             <img src="assets/rotate.svg" alt="Rotate">
         </button>
-        <button id="openOverlayBtn" class="btn-icon" title="Change Frame" type="button">
+        <button id="openOverlayBtn" class="btn-icon" title="Change Frame" type="button" aria-label="Change Frame">
             <img src="assets/frame-swap.svg" alt="Change Frame">
         </button>
+
         <div class="controls">
-            <button id="flipBtn" class="btn-icon" title="Switch Camera" type="button">
+            <button id="flipBtn" class="btn-icon" title="Switch Camera" type="button" aria-label="Switch Camera">
                 <img src="assets/flip.svg" alt="Flip Camera">
             </button>
-            <button id="snapBtn" class="btn-icon btn-large" title="Take Picture" type="button">
+            <button id="snapBtn" class="btn-icon btn-large" title="Take Picture" type="button" aria-label="Take Picture">
                 <img src="assets/capture.svg" alt="Snap Photo">
             </button>
-            <button id="timerBtn" class="btn-icon" title="5s Timer" type="button">
+            <button id="timerBtn" class="btn-icon" title="5s Timer" type="button" aria-label="5s Timer">
                 <img src="assets/timer.svg" alt="Timer">
             </button>
         </div>
